@@ -206,6 +206,8 @@ struct _USB_DEVICE {
   UINT8                                 Tier;
   BOOLEAN                               Connected; // MU_CHANGE
   BOOLEAN                               DisconnectFail;
+  BOOLEAN                               ResetInProgress;
+  BOOLEAN                               BindingInProgress;
   UINT8                                 EnumScript;
   BOOLEAN                               IsSSDev;
 };
@@ -248,9 +250,9 @@ struct _USB_INTERFACE {
   //
   UINT8                       MaxSpeed;
   // MU_CHANGE [BEGIN] - 168923
-  //
+  // Track the event used for initial polling delay.
+  EFI_EVENT                   PollDelayEvent;
   // Track the the number of enumeration attempts
-  //
   volatile UINT8              PollCount;
   // MU_CHANGE [END] - 168923
 };
@@ -663,6 +665,10 @@ UsbIoGetStringDescriptor (
 /**
   Reset the device, then if that succeeds, reconfigure the
   device with its address and current active configuration.
+  Changed personalities disconnect and uninstall all old interfaces before
+  publishing replacements, without connecting drivers. Callers must coordinate
+  safe teardown, cancel outstanding transfers, and reacquire USB I/O afterward.
+  Replacement is rejected during bus-owned binding or above TPL_CALLBACK.
 
   @param  This                   The USB IO instance.
 
